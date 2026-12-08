@@ -5,3 +5,6 @@ out/
 .DS_Store
 Thumbs.db
 test/.tmp/
+
+# Private maintainer notes
+RELEASING.md

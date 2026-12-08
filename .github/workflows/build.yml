@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Pushing a version tag (v1.2.3, or v1.2.3-beta.1 for a pre-release) also
-    # publishes a GitHub Release with the builds attached. See README "Releasing".
+    # publishes a GitHub Release with the builds attached (see the release job).
     tags: ['v*']
   pull_request:
   workflow_dispatch:
