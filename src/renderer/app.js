@@ -338,31 +338,16 @@ function renderDestinations() {
 
 // ---- destination dialog --------------------------------------------------------------
 
-function selectPlatform(id, { fillUrl }) {
+function selectPlatform(id) {
   state.platform = id;
   const preset = presetFor(id);
   for (const b of $('platform-picker').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   const name = $('dest-name');
   const names = state.presets.map((p) => p.name);
   if (!name.value || names.includes(name.value)) name.value = preset.id === 'custom' ? '' : preset.name;
-  const url = $('dest-url');
-  if (fillUrl) url.value = preset.servers[0] ? preset.servers[0].url : '';
-  $('server-suggestions').replaceChildren(
-    ...preset.servers.map((s) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          title: s.url,
-          onclick: () => {
-            url.value = s.url;
-          },
-        },
-        s.label,
-      ),
-    ),
-  );
-  $('dest-help').textContent = preset.keyHelp || '';
+  // No built-in server URLs: platforms change them, so the user pastes the one from their dashboard.
+  $('dest-url').placeholder = preset.id === 'custom' ? 'rtmp://… or rtmps://…' : `Paste the server URL from ${preset.name}`;
+  $('dest-help').textContent = preset.help || '';
 }
 
 function openDestDialog(id) {
@@ -373,7 +358,7 @@ function openDestDialog(id) {
   const picker = $('platform-picker');
   picker.replaceChildren(
     ...state.presets.map((p) => {
-      const b = h('button', { type: 'button', class: 'platform', 'data-id': p.id, onclick: () => selectPlatform(p.id, { fillUrl: true }) }, logoFor(p, true), p.name);
+      const b = h('button', { type: 'button', class: 'platform', 'data-id': p.id, onclick: () => selectPlatform(p.id) }, logoFor(p, true), p.name);
       b.style.setProperty('--brand', p.color);
       return b;
     }),
@@ -386,9 +371,9 @@ function openDestDialog(id) {
   key.placeholder = dest && dest.hasKey ? 'Saved (leave empty to keep it)' : 'Paste your stream key';
   $('dest-key-toggle').textContent = 'Show';
   $('dest-enabled').checked = dest ? dest.enabled : true;
-  selectPlatform(dest ? dest.platform : 'twitch', { fillUrl: !dest });
+  selectPlatform(dest ? dest.platform : 'twitch');
   $('dest-dialog').showModal();
-  (dest ? $('dest-name') : $('dest-key')).focus();
+  (dest ? $('dest-name') : $('dest-url')).focus();
 }
 
 async function toggleDestKey() {
@@ -452,8 +437,8 @@ function openSettings() {
   $('set-certkey').value = ing.tlsKeyFile || '';
   $('settings-error').textContent = '';
   $('settings-storage').textContent = state.config.keysEncrypted
-    ? 'Stream keys are stored encrypted with your operating system’s credential store.'
-    : 'Warning: no OS credential store is available, so stream keys are stored unencrypted in the data folder.';
+    ? 'Stream keys and chat source tokens are stored encrypted with your operating system’s credential store.'
+    : 'Warning: no OS credential store is available, so stream keys and chat source tokens are stored unencrypted in the data folder.';
   syncTlsFields();
   $('settings-dialog').showModal();
 }
@@ -565,8 +550,10 @@ async function main() {
   state.status = init.status;
   state.presets = init.presets;
   document.body.dataset.platform = init.platform;
+  $('about-version').textContent = init.version ? `v${init.version}` : '';
   init.logs.forEach(appendLog);
   renderAll();
+  if (typeof window.chatInit === 'function') window.chatInit(init); // chat.js
 }
 
 main();

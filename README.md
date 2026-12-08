@@ -24,6 +24,7 @@ Windows, macOS and Linux are supported. The core is plain Node.js with no runtim
 - **Stream keys are encrypted at rest** with the OS credential store (Windows DPAPI, macOS Keychain, Linux libsecret/KWallet).
 - **Live stats.** Incoming bitrate, fps, resolution, codecs and encoder; per-destination status, outgoing bitrate, uptime, queued data and dropped frames; plus an activity log.
 - **Enhanced RTMP passthrough.** HEVC, AV1 and Opus are forwarded as-is, provided the destination accepts them.
+- **Chat & Alerts tab.** Merged chat from Twitch, Kick and TikTok, and one alerts feed (follows, subs, gifts, bits, Kicks, tips, raids), optionally taken from your StreamElements account. Shows Twitch, Kick and 7TV emotes. See [Chat & Alerts](#chat--alerts).
 
 ## Quick start
 
@@ -50,7 +51,7 @@ npm start
 
 1. In Multistream Relay, copy the **Server** and **Stream key** from the *Input from your encoder* panel.
 2. In OBS, open **Settings → Stream**, set **Service** to **Custom…**, and paste both values.
-3. In Multistream Relay, click **+ Add destination** for each platform. Pick the platform, check the server URL, and paste that platform's stream key.
+3. In Multistream Relay, click **+ Add destination** for each platform. Pick the platform, then paste that platform's server URL and stream key.
 4. In OBS, click **Start Streaming**. Every enabled destination goes live. **Stop Streaming** ends them all.
 
 Recommended OBS output settings (**Settings → Output → Streaming**):
@@ -61,15 +62,46 @@ Recommended OBS output settings (**Settings → Output → Streaming**):
 
 ## Platform notes
 
-| Platform | Server URL (preset) | Where to find the key |
-| --- | --- | --- |
-| Twitch | `rtmp://live.twitch.tv/app` (auto-select). Specific servers are listed at <https://ingest.twitch.tv/ingests>. | Creator Dashboard → Settings → Stream |
-| Kick | `rtmps://fa723fc1b171.global-contribute.live-video.net:443/app` | Creator Dashboard → Settings → Stream URL & Key. **Use the URL shown there**, because it can differ per account. |
-| YouTube | `rtmps://a.rtmps.youtube.com:443/live2` (or `rtmp://a.rtmp.youtube.com/live2`) | YouTube Studio → Go live → Stream |
-| Facebook | `rtmps://live-api-s.facebook.com:443/rtmp` | Live Producer → Streaming software |
-| X, TikTok | Copy both URL and key from the platform; they are region/session specific | X Media Studio Producer / TikTok LIVE Center |
+The app doesn't fill in server URLs, because platforms change their ingest servers from time to time. Copy the URL from your own dashboard:
 
-Platforms change their ingest URLs occasionally. The URL shown in your own creator dashboard is always authoritative.
+| Platform | Where to find the server URL and stream key |
+| --- | --- |
+| Twitch | Server: pick one from Twitch's [recommended ingest servers](https://help.twitch.tv/s/twitch-ingest-recommendation). Key: Creator Dashboard → Settings → Stream. |
+| Kick | Creator Dashboard → Settings → Stream URL & Key |
+| YouTube | YouTube Studio → Go live → Stream |
+| Facebook | Live Producer → Streaming software |
+| X, TikTok | X Media Studio Producer / TikTok LIVE Center. The URL and key are region or session specific. |
+
+## Chat & Alerts
+
+The **Chat & Alerts** tab shows the chat of several channels merged into one feed, with alerts in a separate column. Open **Chat sources** to add channels. Chat sources are separate from relay destinations, so you can follow a channel you don't relay to, and relay to a platform without showing its chat.
+
+- **Twitch:** read anonymously, so no login or token is needed. Shows chat (badges, replies, first-time chatters, highlighted messages, announcements), plus alerts for subs, resubs, gifted subs (a gift bomb is one alert), bits and raids. Messages that moderators delete, and timed-out users' messages, are struck through. Follows aren't part of Twitch chat; add StreamElements to get them.
+- **Kick:** read as a guest over the same realtime connection kick.com's own player uses, so no login is needed. Shows chat (badges, replies, Kick emotes) and alerts for subs, gifted subs, hosts, Kicks and reward redemptions. Kick doesn't send follows to guests. Kick blocks apps from looking up channels, so when you add a Kick channel, the dialog has an **Open channel info** link: open it in your browser, select everything, copy it, and paste it into the **Channel info** box. You only do this once per channel.
+- **TikTok:** uses the community [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) library, because TikTok has no public API for LIVE chat. Shows chat, gifts (a gift streak is one alert with the total), follows and subscriptions. It connects while you are live and checks again every minute while you aren't. The library signs connections through the Euler Stream service; if you hit its rate limit, add a free [Euler Stream](https://www.eulerstream.com) API key to the source. TikTok changes can break this connection until the library catches up.
+- **StreamElements:** an alerts-only source that reads your StreamElements activity feed through StreamElements' [official realtime API](https://docs.streamelements.com/websockets): the same feed your StreamElements overlays use, including follows and tips. For the platforms it covers, the subs, gifts, bits, raids and follows from the chat connections are hidden, so nothing shows twice. See [Alerts from StreamElements](#alerts-from-streamelements-twitch-and-kick).
+- **Botrix** has no alerts or events API (its [developer API](https://botrix.live/docs/#/?id=_4-for-developers) covers commands, loyalty points and leaderboards), so Botrix alerts can't be read. For Kick, the Kick chat connection provides the same events except follows; StreamElements can provide Kick follows if you sign in to StreamElements with your Kick account.
+- **7TV:** each channel's 7TV emotes and the global set are shown in chat for Twitch and Kick, including zero-width emotes layered on the emote before them. Turn this off in **Chat sources**. Emote sets refresh every 10 minutes.
+
+Each source has an **Edit** button. Leave a token or channel-info box empty to keep what is saved.
+
+### Alerts from StreamElements (Twitch and Kick)
+
+Each channel in StreamElements (your Twitch one, your Kick one) has its own token, so you add one StreamElements source per channel:
+
+| Source | Token from | Tick | Alerts it provides |
+|---|---|---|---|
+| StreamElements Twitch | your Twitch channel in StreamElements | Twitch | follows, subs, gifted subs, bits, raids, tips |
+| StreamElements Kick | your Kick channel in StreamElements | Kick | follows, subs, gifted subs |
+
+1. **Twitch:** on streamelements.com, open your Twitch channel, click your avatar → **Account** → **Channels** → **Show secrets**, and copy the **JWT token**. In the app, open **Chat sources**, pick **StreamElements**, paste the token, tick only **Twitch**, and click **Add**.
+2. **Kick:** sign in to streamelements.com with your Kick account (or add Kick from the channel switcher under your avatar) and allow access. Switch to your Kick channel under your avatar, copy *its* **JWT token** the same way, and add a second StreamElements source in the app with only **Kick** ticked.
+3. Keep your **Kick** chat source switched on. It still provides Kick chat, and the Kicks, hosts and reward redemptions that StreamElements doesn't replace.
+4. Test each one with **Emulate** on the StreamElements dashboard. The alert should appear in the app's **Alerts** column.
+
+Tick a platform only on the source whose token belongs to that platform's channel. Otherwise the app hides that platform's alerts from its chat connection and they never arrive from StreamElements. Tokens are stored encrypted like stream keys. Treat them like passwords. The [Windows setup guide](docs/windows-setup.md#watch-chat-and-alerts) has the same steps.
+
+The app keeps the last 300 messages and 100 alerts while it runs. **Clear view** only clears what's on screen.
 
 ## Streaming from another computer or over the internet
 
@@ -96,8 +128,16 @@ Protections when the port is exposed:
   - `client.js`: the publisher. It connects to platforms the way OBS does (`connect → releaseStream → FCPublish → createStream → publish`) over TCP or TLS.
   - `relay-target.js`: one destination, covering reconnect/backoff, keyframe-aligned starts, timestamp rebasing, congestion dropping and stall detection.
   - `relay-manager.js`: wires the ingest to the destinations, caches metadata and sequence headers for late joiners, handles the grace period, and produces stats.
+- `src/chat/` is the Chat & Alerts back end:
+  - `twitch.js`: anonymous Twitch IRC over WebSocket, with the IRC parser, conversion of messages and notices into chat and alert events, reconnects and keepalive.
+  - `kick.js`: Kick's realtime (Centrifugo) socket with a guest token, token refresh, keepalive, and conversion of Kick events.
+  - `tiktok.js`: TikTok LIVE through the `tiktok-live-connector` library, with offline polling and gift-streak handling.
+  - `streamelements.js`: the StreamElements Astro activity feed, with resume after server restarts.
+  - `platforms.js`: the list of chat platforms, their form fields and validation.
+  - `seventv.js`: 7TV emote sets from 7TV's public API, cached, and swapped into message text.
+  - `chat-manager.js`: one connector per chat source, merged and batched for the UI, with recent history, moderator deletions, and StreamElements replacing duplicate alerts.
 - `src/main/` is the Electron main process: window, tray, IPC, and encrypted config storage.
-- `src/renderer/` is the UI: plain HTML/CSS/JS, a strict Content-Security-Policy, and no Node access.
+- `src/renderer/` is the UI: plain HTML/CSS/JS, a strict Content-Security-Policy, and no Node access. Chat text is never parsed as HTML. Images load only from the Twitch, Kick, TikTok and 7TV emote CDNs.
 
 Settings are stored in `config.json` in the app data folder:
 
@@ -112,7 +152,7 @@ The **Windows portable** build keeps settings next to the `.exe`, in `Multistrea
 ```bash
 npm install          # Electron, electron-builder, ffmpeg-static (for the e2e test)
 npm start            # run the app
-npm test             # unit + integration tests (protocol, relay, ingest security, config)
+npm test             # unit + integration tests (protocol, relay, ingest security, config, chat)
 npm run test:e2e     # FFmpeg encoder -> relay -> FFmpeg RTMP server, then decode-checks the recording
 npm run icons        # regenerate icons (scripts/make-icons.js, no image libraries)
 ```
@@ -159,3 +199,13 @@ A version with a suffix, such as `npm version 0.2.0-beta.1`, is published as a *
 - No transcoding. Every destination gets the same video, so choose settings that all of them accept.
 - Twitch *Enhanced Broadcasting* (multitrack) is configured by OBS through Twitch's own service settings and doesn't apply to a custom server. Use a single track.
 - When OBS streams to the relay, OBS's *dynamic bitrate* only reacts to the link between OBS and the relay. When the relay runs on the same PC, that link never congests. The relay handles slow uploads per destination by dropping frames.
+
+## License
+
+Multistream Relay is released under the [MIT License](LICENSE). Copyright (c) 2026 the Multistream Relay contributors.
+
+Bundled third-party software keeps its own license:
+
+- [Electron](https://www.electronjs.org/) (MIT), with Chromium's licenses in the app folder (`LICENSES.chromium.html`).
+- [FFmpeg](https://ffmpeg.org/), through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) (GPL-3.0-or-later). The relay runs it as a separate program.
+- [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) and its [Protobuf bindings](https://github.com/isaackogan/TikTok-Webcast-Protobuf) (AGPL-3.0, source at those links). Their licenses add a permission to use them in other apps without those apps becoming AGPL, as long as they don't power a closed-source hosted service.

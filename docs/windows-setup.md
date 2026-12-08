@@ -144,27 +144,27 @@ Under **Settings → Advanced → Automatically Reconnect**, keep **Enable** tic
 
 ## 5. Add your destinations
 
-In Multistream Relay, click **+ Add destination** once per platform. Pick the platform, check the **Server URL**, paste the **Stream key**, and click **Save**.
+In Multistream Relay, click **+ Add destination** once per platform. Pick the platform, paste the **Server URL** and the **Stream key** from that platform's dashboard, and click **Save**. The app doesn't fill in server URLs, because platforms change them from time to time. The URL your own dashboard shows is always the right one.
 
 > **Never share or show your stream keys.** Anyone who has one can stream to your channel. Reset a key in the platform's dashboard if it may have leaked.
 
 ### Twitch
 
 1. Open the Twitch **Creator Dashboard → Settings → Stream** and copy the **Primary Stream Key**.
-2. Keep the preset server, `rtmp://live.twitch.tv/app`, which picks a nearby ingest automatically. To pin a specific server, use one from <https://ingest.twitch.tv/ingests>.
+2. Twitch's dashboard doesn't show a server URL. Pick a server near you from Twitch's [recommended ingest servers](https://help.twitch.tv/s/twitch-ingest-recommendation) page and paste it as the Server URL.
 
 **Dry run without going live:** add `?bandwidthtest=true` to the end of your Twitch key, for example `live_123456_abcdef?bandwidthtest=true`. Twitch receives the stream but doesn't broadcast it. Remove the suffix (edit the destination) before your real stream.
 
 ### Kick
 
 1. Open the Kick **Creator Dashboard → Settings → Stream URL & Key**.
-2. Copy **both** the Stream URL and the Stream Key. Replace the prefilled URL with the one from your dashboard, because it can differ per account.
-3. The URL must start with `rtmps://`, and normally ends in `:443/app`.
+2. Copy **both** the Stream URL and the Stream Key. The URL can differ per account.
+3. The URL must start with `rtmps://`.
 
 ### YouTube
 
 1. Open **YouTube Studio → Create → Go live → Stream** (the Live Control Room).
-2. Copy the **Stream key**. Keep the preset `rtmps://a.rtmps.youtube.com:443/live2` (encrypted) unless you have a reason to use plain RTMP.
+2. Copy the **Stream URL** and the **Stream key**. If YouTube offers an RTMPS (encrypted) URL, prefer it.
 3. Check that **Enable Auto-start** is on in the stream settings. Otherwise YouTube receives the stream, but you have to click **Go live** in Studio.
 
 ### Facebook, X, TikTok, Trovo, others
@@ -195,6 +195,65 @@ What the destination states mean:
 | **Error** | The destination itself is invalid, for example a malformed server URL. Click **Edit** and fix it. |
 | **Re-enter stream key** | The saved key can't be decrypted, usually after moving to another PC (see [section 9](#9-update-move-or-reset)). |
 | **Off** | Switched off. |
+
+### Watch chat and alerts
+
+The **Chat & Alerts** tab (next to **Relay** at the top) shows chat from Twitch, Kick and TikTok merged into one feed, with follows, subs, gifts, bits, Kicks, tips and raids in the **Alerts** column.
+
+Chat sources are separate from relay destinations. Adding a channel here doesn't stream to it, and removing one doesn't touch your relay. Each source has an on/off switch, an **Edit** button and a **Remove** button. Open **Chat & Alerts → Chat sources**, pick a platform under **Add a source**, fill in the boxes and click **Add**.
+
+**Twitch**
+
+1. Pick **Twitch** and type your channel name (or paste your `twitch.tv/...` link).
+2. It shows **Connected** once the chat is joined. No login is needed.
+
+**Kick**
+
+Kick blocks apps from looking up a channel, so you copy the channel's details from your browser once:
+
+1. Pick **Kick** and type your channel name.
+2. Click **Open channel info ↗**. Your browser opens `kick.com/api/v2/channels/yourname`, a page of text.
+   - If Kick shows a security check instead, complete it and wait for the text page.
+   - In Firefox, click **Raw Data** at the top first.
+3. Press **Ctrl+A**, then **Ctrl+C**, and paste with **Ctrl+V** into the **Channel info** box.
+4. Click **Add**. The source shows **Connected** within a few seconds.
+
+Kick chat is read as a guest. It includes subs, gifted subs, hosts, Kicks and reward redemptions, but not follows (Kick doesn't send those to guests; see StreamElements below).
+
+**TikTok**
+
+1. Pick **TikTok** and type your username (`@yourname`).
+2. While you aren't live it shows **Not live · checking in 60s**. It connects by itself within a minute of you going live, and goes back to waiting when the LIVE ends.
+
+TikTok has no public API for LIVE chat, so this uses the community TikTok-Live-Connector library, which can break when TikTok changes things. If the source keeps showing a rate-limit error, create a free account at eulerstream.com and paste its API key into **Euler Stream API key** (Edit the source).
+
+**StreamElements (alerts)**
+
+If you use StreamElements for your on-screen alerts, the app can show the same alerts, including follows and tips:
+
+1. On streamelements.com, click your avatar (top right) → **Account** → **Channels** → **Show secrets**, and copy the **JWT token**. Treat it like a password: anyone with it can act as your StreamElements account.
+2. In the app, pick **StreamElements**, paste the token, and tick the platforms whose alerts should come from StreamElements (for example **Twitch**).
+3. Click **Add**.
+
+To get Kick follows the same way:
+
+1. On streamelements.com, sign in with your **Kick** account (or add Kick from the channel switcher under your avatar), and allow StreamElements to access it.
+2. Switch to your Kick channel under your avatar, then copy that channel's **JWT token** (avatar → **Account** → **Channels** → **Show secrets**). Each StreamElements channel has its own token.
+3. In the app, add a second **StreamElements** source with that token and tick only **Kick**. It is named *StreamElements Kick*.
+4. To test, use **Emulate** on the StreamElements dashboard (or have someone follow). The alert should appear in the app's **Alerts** column.
+
+For the ticked platforms, the subs, gifts, bits, raids and follows from the chat connections are hidden, so each alert shows once. Keep your Kick chat source switched on: it still shows Kick chat, Kicks, hosts and reward redemptions. Tick a platform only on the source whose token belongs to that platform's channel, or that platform's alerts won't show at all. The token is stored encrypted. If you reset it on StreamElements, the source shows *"StreamElements rejected the token"*; click **Edit** and paste the new one.
+
+Botrix alerts can't be shown: Botrix has no alerts API. For Kick, the Kick chat connection already shows subs, gifts, hosts and Kicks; only follows are missing.
+
+**Tips**
+
+- **7TV emotes** show automatically for Twitch and Kick channels that use 7TV. Untick **Show 7TV emotes** in **Chat sources** to turn them off.
+- If you scroll up in the chat, it stops following new messages. Click **New messages ↓** to jump back down.
+- Messages that moderators delete are struck through.
+- When you're on the **Relay** tab, a number on the **Chat & Alerts** tab counts the alerts you haven't seen.
+- If a Twitch channel stays on **Reconnecting** with *"Twitch didn't confirm the channel"*, the name is probably misspelled, or the channel was renamed or suspended.
+- Hover over a source chip at the top of the tab to see its status or error.
 
 ## 7. Keep it running
 

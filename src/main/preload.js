@@ -19,7 +19,13 @@ contextBridge.exposeInMainWorld('relay', {
   pickFile: (title) => ipcRenderer.invoke('settings:pick-file', title),
   copy: (text) => ipcRenderer.invoke('clipboard:write', text),
   openDataFolder: () => ipcRenderer.invoke('app:open-data-folder'),
+  saveChatSource: (source) => ipcRenderer.invoke('chat:save-source', source),
+  deleteChatSource: (id) => ipcRenderer.invoke('chat:delete-source', id),
+  setChatSourceEnabled: (id, enabled) => ipcRenderer.invoke('chat:set-enabled', id, enabled),
+  saveChatSettings: (settings) => ipcRenderer.invoke('chat:save-settings', settings),
   onStatus: (cb) => subscribe('status', cb),
   onLog: (cb) => subscribe('log', cb),
   onConfig: (cb) => subscribe('config', cb),
+  onChatEvents: (cb) => subscribe('chat:events', cb),
+  onChatStatus: (cb) => subscribe('chat:status', cb),
 });

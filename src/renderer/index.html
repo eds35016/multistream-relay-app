@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://static-cdn.jtvnw.net https://cdn.7tv.app https://files.kick.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Multistream Relay</title>
@@ -16,6 +16,12 @@
         <img src="../assets/icon.png" alt="" class="brand-icon" />
         <span>Multistream Relay</span>
       </div>
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button type="button" class="tab" role="tab" id="tab-relay" aria-controls="view-relay" aria-selected="true">Relay</button>
+        <button type="button" class="tab" role="tab" id="tab-chat" aria-controls="view-chat" aria-selected="false">
+          Chat &amp; Alerts<span class="tab-badge hidden" id="tab-chat-badge"></span>
+        </button>
+      </nav>
       <div class="top-status" id="top-status" data-tone="idle">
         <span class="dot"></span>
         <span id="top-status-text">Starting…</span>
@@ -25,7 +31,7 @@
       <button class="btn ghost" id="btn-settings" type="button">Settings</button>
     </header>
 
-    <main>
+    <main id="view-relay" role="tabpanel" aria-labelledby="tab-relay">
       <section class="panel" id="ingest-panel">
         <div class="panel-head">
           <h2>Input from your encoder</h2>
@@ -78,6 +84,43 @@
       </section>
     </main>
 
+    <main id="view-chat" class="chat-view hidden" role="tabpanel" aria-labelledby="tab-chat">
+      <div class="chat-toolbar">
+        <div class="source-chips" id="chat-chips"></div>
+        <div class="spacer"></div>
+        <button class="btn small ghost" id="btn-chat-clear" type="button" title="Clear the messages and alerts shown here">Clear view</button>
+        <button class="btn small primary" id="btn-chat-sources" type="button">Chat sources</button>
+      </div>
+      <div class="chat-empty-state empty hidden" id="chat-setup">
+        <p><strong>No chat sources yet.</strong></p>
+        <p class="muted">Add the channels whose chat and alerts you want to see here, merged into one feed. Chat sources are separate from relay destinations, so you can read a channel you don’t relay to.</p>
+        <button class="btn primary" id="btn-chat-setup" type="button">+ Add a chat source</button>
+      </div>
+      <div class="chat-grid" id="chat-grid">
+        <section class="panel chat-panel">
+          <div class="panel-head">
+            <h2>Chat</h2>
+            <span class="muted" id="chat-meta"></span>
+          </div>
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="chat-list" id="chat-list" role="log" aria-live="off"></div>
+            <p class="feed-empty muted" id="chat-waiting">Waiting for messages…</p>
+          </div>
+          <button class="chat-jump hidden" id="chat-jump" type="button">New messages ↓</button>
+        </section>
+        <section class="panel alerts-panel">
+          <div class="panel-head">
+            <h2>Alerts</h2>
+            <span class="muted" id="alert-meta"></span>
+          </div>
+          <div class="alert-scroll">
+            <div class="alert-list" id="alert-list"></div>
+            <p class="feed-empty muted" id="alert-waiting">Subs, gifted subs, bits and raids appear here, newest first.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
     <dialog id="dest-dialog" class="dialog">
       <form id="dest-form" novalidate>
         <h3 id="dest-title">Add destination</h3>
@@ -90,7 +133,7 @@
           <span>Server URL</span>
           <input id="dest-url" class="mono" autocomplete="off" spellcheck="false" placeholder="rtmp://… or rtmps://…" />
         </label>
-        <div class="suggestions" id="server-suggestions"></div>
+        <p class="hint" id="dest-help"></p>
         <label class="field">
           <span>Stream key</span>
           <span class="input-with-btn">
@@ -98,7 +141,6 @@
             <button type="button" class="btn small ghost" id="dest-key-toggle">Show</button>
           </span>
         </label>
-        <p class="hint" id="dest-help"></p>
         <label class="check"><input type="checkbox" id="dest-enabled" checked /> Send my stream to this destination</label>
         <p class="error" id="dest-error"></p>
         <div class="dialog-actions">
@@ -169,6 +211,12 @@
           </div>
         </fieldset>
         <p class="hint" id="settings-storage"></p>
+        <p class="hint about">
+          Multistream Relay <span id="about-version"></span>. Open source under the
+          <a href="https://github.com/eds35016/multistream-relay-app/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>,
+          with no warranty.
+          <a href="https://github.com/eds35016/multistream-relay-app" target="_blank" rel="noopener noreferrer">Source code</a>
+        </p>
         <p class="error" id="settings-error"></p>
         <div class="dialog-actions">
           <button type="button" class="btn ghost" id="open-data">Open data folder</button>
@@ -191,7 +239,34 @@
       </form>
     </dialog>
 
+    <dialog id="chat-dialog" class="dialog">
+      <form id="chat-form" novalidate>
+        <h3>Chat &amp; alert sources</h3>
+        <p class="hint">Chats and alert feeds shown in the Chat &amp; Alerts tab. They are separate from your relay destinations.</p>
+        <div class="source-list" id="chat-source-list"></div>
+        <label class="check"><input type="checkbox" id="chat-7tv" /> Show 7TV emotes (each channel’s set plus the global set)</label>
+        <fieldset>
+          <legend id="chat-legend">Add a source</legend>
+          <div class="platforms" id="chat-platform-picker"></div>
+          <p class="hint platform-help" id="chat-help"></p>
+          <div id="chat-fields"></div>
+          <p class="error" id="chat-error"></p>
+          <div class="dialog-actions tight">
+            <div class="spacer"></div>
+            <button type="button" class="btn ghost hidden" id="chat-cancel-edit">Cancel</button>
+            <button type="submit" class="btn primary" id="chat-add">Add</button>
+          </div>
+        </fieldset>
+        <div class="dialog-actions">
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" id="chat-close">Done</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="toast" class="toast" role="status"></div>
+    <!-- chat.js first: app.js calls chatInit() as soon as its init request returns. -->
+    <script src="chat.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

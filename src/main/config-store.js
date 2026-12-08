@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { parseRtmpUrl } = require('../core/url');
 const { generateStreamKey } = require('../core/relay-manager');
+const { chatPlatform } = require('../chat/platforms');
 
 const LOCAL_ONLY = '127.0.0.1';
 const ALL_INTERFACES = '0.0.0.0';
@@ -22,11 +23,29 @@ function defaults() {
       tlsKeyFile: '',
     },
     destinations: [],
+    // Chat & alert sources are independent of relay destinations.
+    chat: { sources: [], sevenTv: true },
   };
 }
 
 /**
- * Persists settings as JSON in the app's data folder. Stream keys are encrypted
+ * Per-source settings (ids, ticked platforms) are plain JSON values: strings,
+ * numbers, booleans and lists of strings. Anything else is dropped.
+ */
+function cleanOptions(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, 20)) {
+    if (!/^\w{1,40}$/.test(k)) continue;
+    if (typeof v === 'string') out[k] = v.slice(0, 200);
+    else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v;
+    else if (Array.isArray(v)) out[k] = v.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 100));
+  }
+  return out;
+}
+
+/**
+ * Persists settings as JSON in the app's data folder. Stream keys and chat source tokens are encrypted
  * with the OS credential store via Electron's safeStorage (DPAPI on Windows,
  * Keychain on macOS, libsecret/kwallet on Linux) whenever it is available.
  */
@@ -134,7 +153,16 @@ class ConfigStore {
         enabled: x.enabled !== false,
       });
     }
-    this.config = { version: 1, ingest, destinations };
+    const chatSources = [];
+    for (const x of raw.chat && Array.isArray(raw.chat.sources) ? raw.chat.sources : []) {
+      if (!x || typeof x.id !== 'string' || typeof x.platform !== 'string' || typeof x.channel !== 'string') continue;
+      const boxId = `chat:${x.id}`;
+      const secret = await this.unseal(x.secret, boxId);
+      if (!secret && x.secret) this.lockedBoxes.set(boxId, x.secret);
+      chatSources.push({ id: x.id, platform: x.platform, channel: x.channel, enabled: x.enabled !== false, options: cleanOptions(x.options), secret });
+    }
+    const sevenTv = !(raw.chat && raw.chat.sevenTv === false);
+    this.config = { version: 1, ingest, destinations, chat: { sources: chatSources, sevenTv } };
     if (this.needsResave) await this.save();
     return this.config;
   }
@@ -151,7 +179,12 @@ class ConfigStore {
       version: 1,
       ingest: { ...c.ingest, streamKey: await this.seal(c.ingest.streamKey) },
       destinations,
+      chat: { sources: [], sevenTv: c.chat.sevenTv },
     };
+    for (const x of c.chat.sources) {
+      const box = x.secret ? await this.seal(x.secret) : this.lockedBoxes.get(`chat:${x.id}`) || null;
+      out.chat.sources.push({ ...x, secret: box });
+    }
     fs.mkdirSync(this.dir, { recursive: true });
     const tmp = `${this.file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 });
@@ -181,8 +214,79 @@ class ConfigStore {
         hasKey: !!x.streamKey,
         keyUnreadable: this.unreadableKeys.has(x.id) && !x.streamKey,
       })),
+      chatSources: this.chatSources(),
+      chatSettings: this.chatSettings(),
       keysEncrypted: this.encrypted,
     };
+  }
+
+  /** Chat sources for the UI: secrets are never sent, only whether one is saved. */
+  chatSources() {
+    return this.config.chat.sources.map(({ secret, ...s }) => ({
+      ...s,
+      options: cleanOptions(s.options),
+      hasSecret: !!secret,
+      secretUnreadable: !secret && this.unreadableKeys.has(`chat:${s.id}`),
+    }));
+  }
+
+  /** Chat sources including secrets, for the chat connectors. */
+  chatRuntimeSources() {
+    return this.config.chat.sources.map((s) => ({ ...s, options: cleanOptions(s.options) }));
+  }
+
+  chatSettings() {
+    return { sevenTv: this.config.chat.sevenTv !== false };
+  }
+
+  async saveChatSettings(input) {
+    if (!input || typeof input !== 'object') throw new Error('Invalid chat settings');
+    if (typeof input.sevenTv === 'boolean') this.config.chat.sevenTv = input.sevenTv;
+    await this.save();
+  }
+
+  /** Adds a chat & alert source, or updates one when input.id is given. */
+  async saveChatSource(input) {
+    if (!input || typeof input !== 'object') throw new Error('Invalid chat source');
+    const list = this.config.chat.sources;
+    const existing = input.id ? list.find((s) => s.id === input.id) : null;
+    if (input.id && !existing) throw new Error('Chat source not found');
+    const platform = chatPlatform(String(existing ? existing.platform : input.platform || ''));
+    if (!platform) throw new Error('Choose a platform');
+    const prev = existing ? { channel: existing.channel, options: cleanOptions(existing.options), hasSecret: !!existing.secret } : null;
+    const result = platform.normalize(input, prev); // throws a readable error
+    const channel = result.channel;
+    if (list.some((s) => s !== existing && s.platform === platform.id && s.channel.toLowerCase() === channel.toLowerCase())) {
+      throw new Error(`${platform.name} "${channel}" is already added`);
+    }
+    const options = cleanOptions(result.options);
+    if (existing) {
+      existing.channel = channel;
+      existing.options = options;
+      if (typeof result.secret === 'string') {
+        existing.secret = result.secret;
+        this.unreadableKeys.delete(`chat:${existing.id}`);
+        this.lockedBoxes.delete(`chat:${existing.id}`);
+      }
+      if (typeof input.enabled === 'boolean') existing.enabled = input.enabled;
+    } else {
+      list.push({ id: crypto.randomUUID(), platform: platform.id, channel, enabled: input.enabled !== false, options, secret: result.secret || '' });
+    }
+    await this.save();
+  }
+
+  async deleteChatSource(id) {
+    this.config.chat.sources = this.config.chat.sources.filter((s) => s.id !== id);
+    this.lockedBoxes.delete(`chat:${id}`);
+    this.unreadableKeys.delete(`chat:${id}`);
+    await this.save();
+  }
+
+  async setChatSourceEnabled(id, enabled) {
+    const s = this.config.chat.sources.find((x) => x.id === id);
+    if (!s) throw new Error('Chat source not found');
+    s.enabled = !!enabled;
+    await this.save();
   }
 
   async saveDestination(input) {

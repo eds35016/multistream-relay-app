@@ -22,3 +22,7 @@ These builds are not code-signed yet:
 
 - [README](https://github.com/{{REPO}}/blob/{{TAG}}/README.md): overview, platform notes, remote streaming
 - [Windows setup guide](https://github.com/{{REPO}}/blob/{{TAG}}/docs/windows-setup.md): step by step, including the OBS settings, firewall and troubleshooting
+
+## License and source code
+
+Multistream Relay is open source under the [MIT License](https://github.com/{{REPO}}/blob/{{TAG}}/LICENSE). The source code for exactly this release is in the **Source code** downloads below.

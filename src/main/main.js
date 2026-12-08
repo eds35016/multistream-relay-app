@@ -16,6 +16,8 @@ const {
   powerSaveBlocker,
 } = require('electron');
 const { RelayManager } = require('../core/relay-manager');
+const { ChatManager } = require('../chat/chat-manager');
+const { publicChatPlatforms } = require('../chat/platforms');
 const { ConfigStore } = require('./config-store');
 const { PRESETS } = require('./presets');
 
@@ -28,6 +30,10 @@ if (process.env.RELAY_USER_DATA) {
   app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'MultistreamRelay-data'));
 }
 
+// Dev screenshots: a background window that Windows reports as covered stops
+// repainting, which would capture a stale frame.
+if (process.env.RELAY_SCREENSHOT) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 const IS_MAC = process.platform === 'darwin';
 const IS_LINUX = process.platform === 'linux';
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -36,6 +42,7 @@ const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
 let win = null;
 let tray = null;
 let manager = null;
+let chat = null;
 let store = null;
 let lastStatus = null;
 let sleepBlocker = null;
@@ -67,9 +74,14 @@ async function start() {
     send('log', entry);
   });
 
+  chat = new ChatManager();
+  chat.on('events', (batch) => send('chat:events', batch));
+  chat.on('status', (statuses) => send('chat:status', statuses));
+
   registerIpc();
   createWindow();
   createTray();
+  chat.configure(store.chatRuntimeSources(), store.chatSettings());
   await manager.configure(store.runtimeConfig());
 }
 
@@ -199,6 +211,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', (e) => {
   quitting = true;
+  if (chat) chat.shutdown();
   if (shutdownDone || !manager) return;
   e.preventDefault();
   const timeout = new Promise((r) => setTimeout(r, 4000));
@@ -246,8 +259,11 @@ function handle(channel, fn) {
 
 let mutationQueue = Promise.resolve();
 
-/** Run a config mutation (serialised), re-apply it to the relay and report the result to the UI. */
-function mutate(fn) {
+/**
+ * Run a config mutation (serialised), re-apply it to the relay or to chat,
+ * and report the result to the UI.
+ */
+function mutate(fn, { target = 'relay' } = {}) {
   const run = async () => {
     try {
       await fn();
@@ -256,7 +272,8 @@ function mutate(fn) {
     }
     const config = store.publicView();
     send('config', config);
-    await manager.configure(store.runtimeConfig());
+    if (target === 'chat') chat.configure(store.chatRuntimeSources(), store.chatSettings());
+    else await manager.configure(store.runtimeConfig());
     return { ok: true, config };
   };
   const result = mutationQueue.then(run, run);
@@ -270,10 +287,16 @@ function registerIpc() {
     status: lastStatus || manager.snapshot(),
     logs,
     presets: PRESETS,
+    chatPlatforms: publicChatPlatforms(),
+    chat: chat.snapshot(),
     platform: process.platform,
     version: app.getVersion(),
     portable: !!process.env.PORTABLE_EXECUTABLE_DIR,
   }));
+  handle('chat:save-source', (input) => mutate(() => store.saveChatSource(input), { target: 'chat' }));
+  handle('chat:delete-source', (id) => mutate(() => store.deleteChatSource(String(id)), { target: 'chat' }));
+  handle('chat:set-enabled', (id, enabled) => mutate(() => store.setChatSourceEnabled(String(id), !!enabled), { target: 'chat' }));
+  handle('chat:save-settings', (input) => mutate(() => store.saveChatSettings(input), { target: 'chat' }));
   handle('dest:save', (input) => mutate(() => store.saveDestination(input)));
   handle('dest:delete', (id) => mutate(() => store.deleteDestination(String(id))));
   handle('dest:set-enabled', (id, enabled) => mutate(() => store.setEnabled(String(id), !!enabled)));
