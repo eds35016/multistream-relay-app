@@ -1,4 +1,4 @@
-# <img src="build/icon.png" alt="" width="40" height="40" align="center"> Multistream Relay
+# <img src="build/icon.png" alt="" width="40" height="40" align="absmiddle"> Multistream Relay
 
 Stream once from OBS (or any RTMP encoder) and go live on Twitch, Kick, YouTube, Facebook, X, TikTok, Trovo and any custom RTMP/RTMPS server at the same time.
 
@@ -13,8 +13,6 @@ The relay runs an RTMP server on your computer. Point OBS at it, and it forwards
 
 Windows, macOS and Linux are supported. The core is plain Node.js with no runtime dependencies, and the desktop UI is Electron.
 
-![The Relay tab: OBS input stats and three destinations live](docs/images/relay.png)
-
 ## Features
 
 - **Local RTMP ingest.** OBS streams to `rtmp://127.0.0.1:1935/live` with a generated stream key.
@@ -27,6 +25,16 @@ Windows, macOS and Linux are supported. The core is plain Node.js with no runtim
 - **Live stats.** Incoming bitrate, fps, resolution, codecs and encoder; per-destination status, outgoing bitrate, uptime, queued data and dropped frames; plus an activity log.
 - **Enhanced RTMP passthrough.** HEVC, AV1 and Opus are forwarded as-is, provided the destination accepts them.
 - **Chat & Alerts tab.** Merged chat from Twitch, Kick and TikTok, and one alerts feed (follows, subs, gifts, bits, Kicks, tips, raids), optionally taken from your StreamElements account. Shows Twitch, Kick and 7TV emotes. See [Chat & Alerts](#chat--alerts).
+
+## Screenshots
+
+**Relay tab:** OBS input stats, with three destinations live.
+
+![The Relay tab: OBS input stats and three destinations live](docs/images/relay.png)
+
+**Chat & Alerts tab:** Twitch, Kick and TikTok chat in one feed, with alerts beside it.
+
+![The Chat & Alerts tab: Twitch, Kick and TikTok chat in one feed, with alerts beside it](docs/images/chat.png)
 
 ## Quick start
 
@@ -77,8 +85,6 @@ The app doesn't fill in server URLs, because platforms change their ingest serve
 ## Chat & Alerts
 
 The **Chat & Alerts** tab shows the chat of several channels merged into one feed, with alerts in a separate column. Open **Chat sources** to add channels. Chat sources are separate from relay destinations, so you can follow a channel you don't relay to, and relay to a platform without showing its chat.
-
-![The Chat & Alerts tab: Twitch, Kick and TikTok chat in one feed, with alerts beside it](docs/images/chat.png)
 
 - **Twitch:** read anonymously, so no login or token is needed. Shows chat (badges, replies, first-time chatters, highlighted messages, announcements), plus alerts for subs, resubs, gifted subs (a gift bomb is one alert), bits and raids. Messages that moderators delete, and timed-out users' messages, are struck through. Follows aren't part of Twitch chat; add StreamElements to get them.
 - **Kick:** read as a guest over the same realtime connection kick.com's own player uses, so no login is needed. Shows chat (badges, replies, Kick emotes) and alerts for subs, gifted subs, hosts, Kicks and reward redemptions. Kick doesn't send follows to guests. Kick blocks apps from looking up channels, so when you add a Kick channel, the dialog has an **Open channel info** link: open it in your browser, select everything, copy it, and paste it into the **Channel info** box. You only do this once per channel.
