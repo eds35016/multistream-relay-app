@@ -31,7 +31,7 @@ Windows, macOS and Linux are supported. The core is plain Node.js with no runtim
 
 ### Run a build
 
-Download the build for your OS (see [Building](#building)):
+Download the build for your OS from the [latest release](https://github.com/eds35016/multistream-relay-app/releases/latest), or build it yourself (see [Building](#building)):
 
 | OS      | File                                                                 |
 | ------- | -------------------------------------------------------------------- |
@@ -129,13 +129,30 @@ npm run dist:mac     # macOS: .dmg + .zip for x64 and arm64       (on macOS)
 npm run dist:linux   # Linux: AppImage + tar.gz                   (on Linux)
 ```
 
-`.github/workflows/build.yml` runs the tests and builds all three platforms on GitHub Actions for every push. Download the results from the workflow run's *Artifacts*.
+`.github/workflows/build.yml` runs the tests and builds all three platforms on GitHub Actions for every push and pull request. Each run keeps its builds as *Artifacts*. Version tags also publish a release (see [Releasing](#releasing)).
 
 Builds are **unsigned**:
 
 - **Windows:** SmartScreen may warn. Click *More info → Run anyway*.
 - **macOS:** right-click the app and choose *Open* the first time, or run `xattr -dr com.apple.quarantine "Multistream Relay.app"`.
 - **Linux:** the AppImage needs FUSE 2 (`libfuse2`) on some distributions. Mark it executable with `chmod +x`.
+
+## Releasing
+
+Pushing a version tag publishes a GitHub Release. From a clean working tree on `main`:
+
+```bash
+npm version 0.2.0        # sets the version in package.json, commits, and creates tag v0.2.0
+git push --follow-tags   # pushes the commit and the tag
+```
+
+When the tag arrives, the workflow does three things:
+
+1. It checks that the tag matches the `version` in `package.json`, and stops if it doesn't.
+2. It runs the tests and builds for Windows, macOS and Linux.
+3. If all three builds pass, it publishes the release with every build attached. The notes come from [`.github/release-notes.md`](.github/release-notes.md) (`{{VERSION}}`, `{{TAG}}` and `{{REPO}}` are filled in), followed by the commits since the previous release. To preview them locally, run `bash scripts/release-notes.sh v0.2.0 eds35016/multistream-relay-app`.
+
+A version with a suffix, such as `npm version 0.2.0-beta.1`, is published as a **pre-release** and doesn't replace the *Latest* release. You can edit a release's text on GitHub afterwards. Re-running the workflow for the same tag replaces the files and keeps your text.
 
 ## Limitations
 

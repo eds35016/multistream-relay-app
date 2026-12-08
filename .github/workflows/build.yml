@@ -3,9 +3,14 @@ name: Build
 on:
   push:
     branches: [main]
+    # Pushing a version tag (v1.2.3, or v1.2.3-beta.1 for a pre-release) also
+    # publishes a GitHub Release with the builds attached. See README "Releasing".
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,6 +26,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the package.json version ($version). Use 'npm version <x.y.z>' to update both."
+            exit 1
+          fi
 
       - run: npm ci
 
@@ -46,3 +61,46 @@ jobs:
             dist/*.AppImage
             dist/*.tar.gz
           if-no-files-found: error
+
+  release:
+    # Runs only for version tags, and only after all three builds have passed.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The release notes list the commits since the previous tag.
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: multistream-relay-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l dist
+          bash scripts/release-notes.sh "$TAG" "$GITHUB_REPOSITORY" > release-notes.md
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Re-running the workflow refreshes the files and leaves the text alone,
+            # in case it was edited on GitHub.
+            echo "Release $TAG already exists; replacing its files."
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=()
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" dist/* \
+              --verify-tag \
+              --title "Multistream Relay ${TAG#v}" \
+              --notes-file release-notes.md \
+              "${flags[@]}"
+          fi

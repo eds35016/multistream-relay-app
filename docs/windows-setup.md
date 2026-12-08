@@ -38,14 +38,14 @@ Pick **one** of these.
 
 ### Option A: portable `.exe` (recommended, nothing to install)
 
-1. Build it, or take it from a build you already made: `dist\MultistreamRelay-0.1.0-win-portable.exe`.
+1. Download `MultistreamRelay-<version>-win-portable.exe` from the [latest release](https://github.com/eds35016/multistream-relay-app/releases/latest). If you build the app yourself (Option C), it's in the `dist\` folder.
 2. Create a folder **you can write to**, for example `C:\Users\<you>\Apps\MultistreamRelay\` or `D:\Streaming\MultistreamRelay\`, and move the `.exe` there.
    - Don't use `C:\Program Files`. The app saves its settings in a `MultistreamRelay-data` folder next to the `.exe`, and Program Files isn't writable without admin rights.
 3. Double-click it. The first window takes about 5–10 seconds to appear, because the portable `.exe` unpacks itself to a temporary folder on every launch.
 
 ### Option B: installer
 
-1. Run `dist\MultistreamRelay-0.1.0-win-setup.exe`.
+1. Download `MultistreamRelay-<version>-win-setup.exe` from the [latest release](https://github.com/eds35016/multistream-relay-app/releases/latest) and run it.
 2. Choose **Only for me** (no admin needed) or **Anyone who uses this computer** (needs admin), then keep or change the install folder.
 3. Start it from the Start menu: **Multistream Relay**.
 4. To uninstall: **Settings → Apps → Installed apps → Multistream Relay → Uninstall**.
@@ -95,7 +95,7 @@ Settings live in `%APPDATA%\Multistream Relay\`.
 
 ### "Windows protected your PC"
 
-The app isn't code-signed. Files you **built on this PC** run without a warning. A copy you **downloaded** (for example from a GitHub Actions build) triggers SmartScreen. Click **More info → Run anyway**. Alternatively, right-click the file → **Properties** → tick **Unblock** → **OK** before running it.
+The app isn't code-signed. Files you **built on this PC** run without a warning. A copy you **downloaded** (for example from the Releases page) triggers SmartScreen. Click **More info → Run anyway**. Alternatively, right-click the file → **Properties** → tick **Unblock** → **OK** before running it.
 
 ## 3. First launch
 
