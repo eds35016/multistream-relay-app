@@ -1,0 +1,144 @@
+# Multistream Relay
+
+Stream once from OBS (or any RTMP encoder) and go live on Twitch, Kick, YouTube, Facebook, X, TikTok, Trovo and any custom RTMP/RTMPS server at the same time.
+
+```
+                       ┌─────────────────────────┐   rtmp   ──▶ Twitch
+OBS ── rtmp ──────────▶│   Multistream Relay     │── rtmps ──▶ Kick
+ (this PC, your LAN,   │  local RTMP server :1935│── rtmps ──▶ YouTube
+  or over the internet)└─────────────────────────┘   ...    ──▶ any RTMP(S) server
+```
+
+The relay runs an RTMP server on your computer. Point OBS at it, and it forwards the stream unchanged to every destination you have enabled. Nothing is re-encoded, so it uses almost no CPU, and each platform receives exactly what OBS produced.
+
+Windows, macOS and Linux are supported. The core is plain Node.js with no runtime dependencies, and the desktop UI is Electron.
+
+## Features
+
+- **Local RTMP ingest.** OBS streams to `rtmp://127.0.0.1:1935/live` with a generated stream key.
+- **Any number of destinations.** Includes presets for Twitch, Kick, YouTube, Facebook, X, TikTok and Trovo, and supports RTMP and RTMPS (TLS). Each destination can be switched on or off while you are live.
+- **Independent reconnects.** If one platform drops, only that destination reconnects (exponential backoff, up to 30 s between attempts). The others are untouched. Every reconnect starts cleanly on a keyframe, with timestamps rebased to zero.
+- **Encoder drop protection.** If the encoder disconnects unexpectedly, destinations stay connected for a configurable grace period (30 s by default), so a brief network blip does not end your broadcasts. A normal *Stop Streaming* in OBS ends them immediately.
+- **Congestion handling.** If your upload can't keep up with a destination, whole GOPs are dropped for that destination only, so delay doesn't keep growing. Stalled connections are detected and reset.
+- **Remote ingest.** Optionally accept streams from another PC on your network or from anywhere on the internet. See [Remote streaming](#streaming-from-another-computer-or-over-the-internet).
+- **Stream keys are encrypted at rest** with the OS credential store (Windows DPAPI, macOS Keychain, Linux libsecret/KWallet).
+- **Live stats.** Incoming bitrate, fps, resolution, codecs and encoder; per-destination status, outgoing bitrate, uptime, queued data and dropped frames; plus an activity log.
+- **Enhanced RTMP passthrough.** HEVC, AV1 and Opus are forwarded as-is, provided the destination accepts them.
+
+## Quick start
+
+> **On Windows?** Follow the step-by-step [Windows setup guide](docs/windows-setup.md). It covers OBS settings, each platform, firewall, two-PC and internet setups, and troubleshooting.
+
+### Run a build
+
+Download the build for your OS (see [Building](#building)):
+
+| OS      | File                                                                 |
+| ------- | -------------------------------------------------------------------- |
+| Windows | `MultistreamRelay-<ver>-win-portable.exe` (no install) or `-win-setup.exe` |
+| macOS   | `MultistreamRelay-<ver>-mac-<arch>.zip` / `.dmg`                      |
+| Linux   | `MultistreamRelay-<ver>-linux-x86_64.AppImage` (portable) or `.tar.gz` |
+
+### Run from source
+
+```bash
+npm install
+npm start
+```
+
+### Set up OBS
+
+1. In Multistream Relay, copy the **Server** and **Stream key** from the *Input from your encoder* panel.
+2. In OBS, open **Settings → Stream**, set **Service** to **Custom…**, and paste both values.
+3. In Multistream Relay, click **+ Add destination** for each platform. Pick the platform, check the server URL, and paste that platform's stream key.
+4. In OBS, click **Start Streaming**. Every enabled destination goes live. **Stop Streaming** ends them all.
+
+Recommended OBS output settings (**Settings → Output → Streaming**):
+
+- **Rate control: CBR**, **Keyframe interval: 2 s.** Most platforms require this.
+- **Bitrate** must be acceptable to *every* destination, because they all get the same encode. 6000 kbps at 1080p30 / 720p60 is safe almost everywhere.
+- Your upload bandwidth needs to be roughly **bitrate × number of destinations**, plus headroom. The relay shows the total upload in the top bar.
+
+## Platform notes
+
+| Platform | Server URL (preset) | Where to find the key |
+| --- | --- | --- |
+| Twitch | `rtmp://live.twitch.tv/app` (auto-select). Specific servers are listed at <https://ingest.twitch.tv/ingests>. | Creator Dashboard → Settings → Stream |
+| Kick | `rtmps://fa723fc1b171.global-contribute.live-video.net:443/app` | Creator Dashboard → Settings → Stream URL & Key. **Use the URL shown there**, because it can differ per account. |
+| YouTube | `rtmps://a.rtmps.youtube.com:443/live2` (or `rtmp://a.rtmp.youtube.com/live2`) | YouTube Studio → Go live → Stream |
+| Facebook | `rtmps://live-api-s.facebook.com:443/rtmp` | Live Producer → Streaming software |
+| X, TikTok | Copy both URL and key from the platform; they are region/session specific | X Media Studio Producer / TikTok LIVE Center |
+
+Platforms change their ingest URLs occasionally. The URL shown in your own creator dashboard is always authoritative.
+
+## Streaming from another computer or over the internet
+
+Open **Settings → Who can send a stream to this relay?** and choose **Other computers and the internet**. The relay then listens on all network interfaces, and the input panel shows the addresses to use (this computer, your LAN IPs, and a template for your public address).
+
+- **Same network (two-PC setup):** use the *Local network* address in OBS on the other PC. Allow the app through your OS firewall when prompted.
+- **Over the internet:** forward TCP port 1935 (or whichever port you chose) on your router to this computer. Then use `rtmp://<your public IP or dynamic-DNS name>:1935/live` in OBS. A tunnel service that forwards raw TCP (such as playit.gg or ngrok TCP) also works.
+
+Protections when the port is exposed:
+
+- A **stream key is mandatory**. One is generated for you (`relay_` + 32 random characters, about 190 bits), and keys shorter than 16 characters are refused. Keys are compared in constant time.
+- **Brute-force blocking:** 5 wrong keys from one IP within 10 minutes block that IP for 15 minutes.
+- Connections that don't authenticate within 15 s are dropped. Until a valid key is presented, the server accepts only small messages (64 KB) and a handful of chunk streams. Total connections and connections per IP are capped.
+- Only one encoder can publish at a time, and playback requests are refused, so nobody can watch your feed through the relay.
+- **RTMPS ingest (optional):** plain RTMP sends the stream key unencrypted. If you have a TLS certificate for a domain that points at your relay (for example from Let's Encrypt), enable **Accept RTMPS** in Settings, select the PEM certificate and key, and use `rtmps://your.domain:1935/live` in OBS. OBS only trusts certificates from public certificate authorities.
+
+> Connections arriving from `127.0.0.1` (for example a local tunnel agent) are never blocked. Otherwise one attacker could lock out everyone using the tunnel. The long random key still protects them.
+
+## How it works
+
+- `src/core/` is a dependency-free RTMP implementation in Node.js:
+  - `session.js`, `chunk.js`, `amf0.js`: handshake, chunk stream (de)multiplexing, AMF0, protocol control, acknowledgements and pings.
+  - `server.js`: the hardened ingest server (single publisher, auth, limits, bans, optional TLS).
+  - `client.js`: the publisher. It connects to platforms the way OBS does (`connect → releaseStream → FCPublish → createStream → publish`) over TCP or TLS.
+  - `relay-target.js`: one destination, covering reconnect/backoff, keyframe-aligned starts, timestamp rebasing, congestion dropping and stall detection.
+  - `relay-manager.js`: wires the ingest to the destinations, caches metadata and sequence headers for late joiners, handles the grace period, and produces stats.
+- `src/main/` is the Electron main process: window, tray, IPC, and encrypted config storage.
+- `src/renderer/` is the UI: plain HTML/CSS/JS, a strict Content-Security-Policy, and no Node access.
+
+Settings are stored in `config.json` in the app data folder:
+
+- Windows: `%APPDATA%\Multistream Relay\`
+- macOS: `~/Library/Application Support/Multistream Relay/`
+- Linux: `~/.config/Multistream Relay/`
+
+The **Windows portable** build keeps settings next to the `.exe`, in `MultistreamRelay-data\`. Stream keys are encrypted for the current OS user. If you move the portable folder to another PC, the app asks you to re-enter destination keys, and it keeps the originals so they still work on the first PC.
+
+## Development
+
+```bash
+npm install          # Electron, electron-builder, ffmpeg-static (for the e2e test)
+npm start            # run the app
+npm test             # unit + integration tests (protocol, relay, ingest security, config)
+npm run test:e2e     # FFmpeg encoder -> relay -> FFmpeg RTMP server, then decode-checks the recording
+npm run icons        # regenerate icons (scripts/make-icons.js, no image libraries)
+```
+
+`RELAY_USER_DATA=<dir>` makes the app use a throwaway settings folder.
+
+## Building
+
+electron-builder builds for the OS it runs on:
+
+```bash
+npm run dist:win     # Windows: portable .exe + NSIS installer   (on Windows)
+npm run dist:mac     # macOS: .dmg + .zip for x64 and arm64       (on macOS)
+npm run dist:linux   # Linux: AppImage + tar.gz                   (on Linux)
+```
+
+`.github/workflows/build.yml` runs the tests and builds all three platforms on GitHub Actions for every push. Download the results from the workflow run's *Artifacts*.
+
+Builds are **unsigned**:
+
+- **Windows:** SmartScreen may warn. Click *More info → Run anyway*.
+- **macOS:** right-click the app and choose *Open* the first time, or run `xattr -dr com.apple.quarantine "Multistream Relay.app"`.
+- **Linux:** the AppImage needs FUSE 2 (`libfuse2`) on some distributions. Mark it executable with `chmod +x`.
+
+## Limitations
+
+- No transcoding. Every destination gets the same video, so choose settings that all of them accept.
+- Twitch *Enhanced Broadcasting* (multitrack) is configured by OBS through Twitch's own service settings and doesn't apply to a custom server. Use a single track.
+- When OBS streams to the relay, OBS's *dynamic bitrate* only reacts to the link between OBS and the relay. When the relay runs on the same PC, that link never congests. The relay handles slow uploads per destination by dropping frames.

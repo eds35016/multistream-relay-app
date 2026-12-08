@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Multistream Relay</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../assets/icon.png" alt="" class="brand-icon" />
+        <span>Multistream Relay</span>
+      </div>
+      <div class="top-status" id="top-status" data-tone="idle">
+        <span class="dot"></span>
+        <span id="top-status-text">Starting…</span>
+      </div>
+      <div class="spacer"></div>
+      <div class="total-out" id="total-out"></div>
+      <button class="btn ghost" id="btn-settings" type="button">Settings</button>
+    </header>
+
+    <main>
+      <section class="panel" id="ingest-panel">
+        <div class="panel-head">
+          <h2>Input from your encoder</h2>
+          <span class="badge" id="ingest-access"></span>
+        </div>
+        <div class="ingest-grid">
+          <div class="ingest-conn">
+            <div class="kv">
+              <div class="k">Server</div>
+              <div class="v" id="ingest-urls"></div>
+            </div>
+            <div class="kv">
+              <div class="k">Stream key</div>
+              <div class="v key-row">
+                <code id="ingest-key" class="mono"></code>
+                <button id="btn-key-show" class="btn small ghost" type="button">Show</button>
+                <button id="btn-key-copy" class="btn small" type="button">Copy</button>
+              </div>
+            </div>
+            <p class="hint" id="ingest-hint"></p>
+          </div>
+          <div class="ingest-stats" id="ingest-stats"></div>
+        </div>
+        <p class="error-banner hidden" id="ingest-error"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Destinations</h2>
+          <span class="muted" id="dest-summary"></span>
+          <div class="spacer"></div>
+          <button class="btn primary" id="btn-add" type="button">+ Add destination</button>
+        </div>
+        <div id="dest-list" class="dest-list"></div>
+        <div id="dest-empty" class="empty hidden">
+          <p><strong>No destinations yet.</strong></p>
+          <p class="muted">Add Twitch, Kick, YouTube or any RTMP service. When your encoder starts streaming to this relay, every enabled destination goes live.</p>
+          <button class="btn primary" id="btn-add-empty" type="button">+ Add your first destination</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <details id="log-details">
+          <summary>
+            <h2>Activity</h2>
+            <span class="muted" id="log-count"></span>
+          </summary>
+          <div id="log" class="log" role="log"></div>
+        </details>
+      </section>
+    </main>
+
+    <dialog id="dest-dialog" class="dialog">
+      <form id="dest-form" novalidate>
+        <h3 id="dest-title">Add destination</h3>
+        <div class="platforms" id="platform-picker"></div>
+        <label class="field">
+          <span>Name</span>
+          <input id="dest-name" maxlength="60" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Server URL</span>
+          <input id="dest-url" class="mono" autocomplete="off" spellcheck="false" placeholder="rtmp://… or rtmps://…" />
+        </label>
+        <div class="suggestions" id="server-suggestions"></div>
+        <label class="field">
+          <span>Stream key</span>
+          <span class="input-with-btn">
+            <input id="dest-key" type="password" class="mono" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn small ghost" id="dest-key-toggle">Show</button>
+          </span>
+        </label>
+        <p class="hint" id="dest-help"></p>
+        <label class="check"><input type="checkbox" id="dest-enabled" checked /> Send my stream to this destination</label>
+        <p class="error" id="dest-error"></p>
+        <div class="dialog-actions">
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" id="dest-cancel">Cancel</button>
+          <button type="submit" class="btn primary" id="dest-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog" class="dialog wide">
+      <form id="settings-form" novalidate>
+        <h3>Settings</h3>
+        <fieldset>
+          <legend>Who can send a stream to this relay?</legend>
+          <label class="radio-card">
+            <input type="radio" name="access" value="local" />
+            <span>
+              <strong>Only this computer</strong>
+              <span class="muted">OBS runs on this machine. The relay listens on 127.0.0.1 only.</span>
+            </span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="access" value="remote" />
+            <span>
+              <strong>Other computers and the internet</strong>
+              <span class="muted">Listens on all network interfaces and requires the stream key below. For internet access, forward the TCP port on your router to this computer.</span>
+            </span>
+          </label>
+        </fieldset>
+        <div class="row">
+          <label class="field">
+            <span>Port</span>
+            <input id="set-port" type="number" min="1" max="65535" />
+          </label>
+          <label class="field">
+            <span>Keep destinations up if the encoder drops (seconds)</span>
+            <input id="set-grace" type="number" min="0" max="600" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Encoder stream key</span>
+          <span class="input-with-btn">
+            <input id="set-key" class="mono" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn small" id="set-key-gen">Generate</button>
+          </span>
+        </label>
+        <p class="hint">Paste this into OBS → Settings → Stream → Stream Key. It may only be empty in “Only this computer” mode.</p>
+        <fieldset>
+          <legend>Encryption</legend>
+          <label class="check"><input type="checkbox" id="set-tls" /> Accept RTMPS (TLS) connections with my certificate</label>
+          <div id="tls-fields" class="tls-fields">
+            <label class="field">
+              <span>Certificate (PEM, full chain)</span>
+              <span class="input-with-btn">
+                <input id="set-cert" class="mono" spellcheck="false" />
+                <button type="button" class="btn small ghost" id="set-cert-browse">Browse…</button>
+              </span>
+            </label>
+            <label class="field">
+              <span>Private key (PEM)</span>
+              <span class="input-with-btn">
+                <input id="set-certkey" class="mono" spellcheck="false" />
+                <button type="button" class="btn small ghost" id="set-certkey-browse">Browse…</button>
+              </span>
+            </label>
+            <p class="hint">Encoders only trust certificates from a public authority (for example Let’s Encrypt) issued for the domain name they connect to.</p>
+          </div>
+        </fieldset>
+        <p class="hint" id="settings-storage"></p>
+        <p class="error" id="settings-error"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn ghost" id="open-data">Open data folder</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" id="settings-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="dialog narrow">
+      <form id="confirm-form" novalidate>
+        <h3 id="confirm-title"></h3>
+        <p id="confirm-text" class="muted"></p>
+        <div class="dialog-actions">
+          <div class="spacer"></div>
+          <button type="button" class="btn ghost" id="confirm-cancel">Cancel</button>
+          <button type="submit" class="btn danger" id="confirm-ok">Delete</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
