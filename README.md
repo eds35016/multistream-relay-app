@@ -1,4 +1,4 @@
-# Multistream Relay
+# <img src="build/icon.png" alt="" width="40" height="40" align="center"> Multistream Relay
 
 Stream once from OBS (or any RTMP encoder) and go live on Twitch, Kick, YouTube, Facebook, X, TikTok, Trovo and any custom RTMP/RTMPS server at the same time.
 
@@ -12,6 +12,8 @@ OBS ── rtmp ──────────▶│   Multistream Relay     │
 The relay runs an RTMP server on your computer. Point OBS at it, and it forwards the stream unchanged to every destination you have enabled. Nothing is re-encoded, so it uses almost no CPU, and each platform receives exactly what OBS produced.
 
 Windows, macOS and Linux are supported. The core is plain Node.js with no runtime dependencies, and the desktop UI is Electron.
+
+![The Relay tab: OBS input stats and three destinations live](docs/images/relay.png)
 
 ## Features
 
@@ -75,6 +77,8 @@ The app doesn't fill in server URLs, because platforms change their ingest serve
 ## Chat & Alerts
 
 The **Chat & Alerts** tab shows the chat of several channels merged into one feed, with alerts in a separate column. Open **Chat sources** to add channels. Chat sources are separate from relay destinations, so you can follow a channel you don't relay to, and relay to a platform without showing its chat.
+
+![The Chat & Alerts tab: Twitch, Kick and TikTok chat in one feed, with alerts beside it](docs/images/chat.png)
 
 - **Twitch:** read anonymously, so no login or token is needed. Shows chat (badges, replies, first-time chatters, highlighted messages, announcements), plus alerts for subs, resubs, gifted subs (a gift bomb is one alert), bits and raids. Messages that moderators delete, and timed-out users' messages, are struck through. Follows aren't part of Twitch chat; add StreamElements to get them.
 - **Kick:** read as a guest over the same realtime connection kick.com's own player uses, so no login is needed. Shows chat (badges, replies, Kick emotes) and alerts for subs, gifted subs, hosts, Kicks and reward redemptions. Kick doesn't send follows to guests. Kick blocks apps from looking up channels, so when you add a Kick channel, the dialog has an **Open channel info** link: open it in your browser, select everything, copy it, and paste it into the **Channel info** box. You only do this once per channel.
