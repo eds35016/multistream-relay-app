@@ -1,7 +1,7 @@
 {
   "name": "multistream-relay",
   "productName": "Multistream Relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Send one stream from OBS to Twitch, Kick, YouTube and other RTMP platforms at once through a local (or remote) RTMP relay.",
   "main": "src/main/main.js",
   "private": true,
