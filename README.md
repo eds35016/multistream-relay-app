@@ -1,4 +1,4 @@
-# <img src="build/icon.png" alt="" width="40" height="40" align="absmiddle"> Multistream Relay
+# <img src="build/icon.png" alt="" width="40" height="40" align="top"> Multistream Relay
 
 Stream once from OBS (or any RTMP encoder) and go live on Twitch, Kick, YouTube, Facebook, X, TikTok, Trovo and any custom RTMP/RTMPS server at the same time.
 
