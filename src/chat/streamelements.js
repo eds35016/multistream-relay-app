@@ -18,15 +18,22 @@ const TOPIC = 'channel.activities';
 const WELCOME_TIMEOUT_MS = 15_000;
 const MAX_BACKOFF_MS = 30_000;
 
-/** Platforms a StreamElements account can be linked to. */
+/**
+ * Streaming platforms a StreamElements channel can belong to: the `provider`
+ * values of channel.activities that are platforms. The other providers in
+ * StreamElements' docs (StreamElements itself for tips, merch stores such as
+ * fourthwall and represent, and other integrations) are services, and their
+ * activities belong to the source's platform.
+ */
 const PROVIDERS = [
   { id: 'twitch', name: 'Twitch' },
   { id: 'kick', name: 'Kick' },
   { id: 'youtube', name: 'YouTube' },
+  { id: 'x', name: 'X' },
 ];
 
 /** Alert types that StreamElements delivers, and that are dropped from the chat connections of covered platforms. */
-const REPLACED_ALERTS = ['sub', 'resub', 'giftsub', 'bits', 'raid', 'follow'];
+const REPLACED_ALERTS = ['sub', 'resub', 'giftsub', 'bits', 'raid', 'follow', 'superchat'];
 
 function tokenType(token) {
   return /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(token) ? 'jwt' : 'apikey';
@@ -83,14 +90,17 @@ function money(amount, currency) {
 
 /**
  * Turns one channel.activities message into an alert event, or null.
- * The event's platform is the provider (twitch, kick, youtube) the activity happened on.
+ * The event's platform is the provider (twitch, kick, youtube, x) the activity
+ * happened on. Activities from services (a StreamElements tip, a merch order)
+ * belong to the first covered platform.
  */
 function activityToEvent(msg, covers) {
   const a = (msg && msg.data) || {};
   const d = a.data || {};
   const provider = String(a.provider || '').toLowerCase();
-  const platform = provider || covers[0] || 'twitch';
-  if (provider && !covers.includes(provider)) return null;
+  const isPlatform = PROVIDERS.some((p) => p.id === provider);
+  if (isPlatform && !covers.includes(provider)) return null;
+  const platform = isPlatform ? provider : covers[0] || 'twitch';
   const name = String(d.displayName || d.username || 'Someone');
   const user = { id: d.providerId != null ? String(d.providerId) : '', login: String(d.username || name).toLowerCase(), name, color: '', badges: [] };
   const parts = d.message ? [{ text: String(d.message) }] : [];
@@ -107,8 +117,11 @@ function activityToEvent(msg, covers) {
   const tier = tierName(d.tier);
   switch (a.type) {
     case 'follow':
+    case 'follower':
       return alert('follow', 'followed');
     case 'subscriber': {
+      // On YouTube a subscriber is a (free) channel subscription, YouTube's follow; paid members are 'sponsor'.
+      if (platform === 'youtube') return alert('follow', 'subscribed');
       // Each sub of a community gift also arrives on its own; the communityGiftPurchase announces them together.
       if (d.isCommunityGift || d.communityGifted || d.bulkGifted) return null;
       if (d.gifted && d.sender) return alert('giftsub', `gifted a ${tier ? `${tier} ` : ''}sub to ${name}`, '', d.sender);
@@ -122,10 +135,13 @@ function activityToEvent(msg, covers) {
     }
     case 'cheer':
       return alert('bits', `cheered ${plural(amount, 'bit')}`, String(amount));
-    case 'tip':
-    case 'superchat': {
+    case 'tip': {
       const m = money(amount, d.currency);
       return alert('tip', `tipped ${m}`, m);
+    }
+    case 'superchat': {
+      const m = money(amount, d.currency);
+      return alert('superchat', `sent a Super Chat of ${m}`, m);
     }
     case 'raid':
       return alert('raid', `is raiding with ${plural(amount, 'viewer')}`, String(amount));

@@ -43,12 +43,6 @@ const PRESETS = [
     help: 'TikTok LIVE Center / Live Producer. Copy the Server URL and Stream Key; they change every session.',
   },
   {
-    id: 'trovo',
-    name: 'Trovo',
-    color: '#19D66B',
-    help: 'Trovo Creator Studio → Stream settings. Copy the server URL and the stream key.',
-  },
-  {
     id: 'custom',
     name: 'Custom RTMP',
     color: '#8B95A7',

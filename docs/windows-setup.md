@@ -167,7 +167,7 @@ In Multistream Relay, click **+ Add destination** once per platform. Pick the pl
 2. Copy the **Stream URL** and the **Stream key**. If YouTube offers an RTMPS (encrypted) URL, prefer it.
 3. Check that **Enable Auto-start** is on in the stream settings. Otherwise YouTube receives the stream, but you have to click **Go live** in Studio.
 
-### Facebook, X, TikTok, Trovo, others
+### Facebook, X, TikTok, others
 
 Copy both the server URL and the stream key from the platform's live producer page. X and TikTok give a different URL per region or session, so always paste theirs.
 
@@ -198,7 +198,7 @@ What the destination states mean:
 
 ### Watch chat and alerts
 
-The **Chat & Alerts** tab (next to **Relay** at the top) shows chat from Twitch, Kick and TikTok merged into one feed, with follows, subs, gifts, bits, Kicks, tips and raids in the **Alerts** column.
+The **Chat & Alerts** tab (next to **Relay** at the top) shows chat from Twitch, Kick, YouTube and TikTok merged into one feed, with follows, subs, memberships, gifts, bits, Kicks, Super Chats, tips and raids in the **Alerts** column.
 
 Chat sources are separate from relay destinations. Adding a channel here doesn't stream to it, and removing one doesn't touch your relay. Each source has an on/off switch, an **Edit** button and a **Remove** button. Open **Chat & Alerts → Chat sources**, pick a platform under **Add a source**, fill in the boxes and click **Add**.
 
@@ -220,12 +220,19 @@ Kick blocks apps from looking up a channel, so you copy the channel's details fr
 
 Kick chat is read as a guest. It includes subs, gifted subs, hosts, Kicks and reward redemptions, but not follows (Kick doesn't send those to guests; see StreamElements below).
 
+**YouTube**
+
+1. Pick **YouTube** and type your handle (`@yourname`) or paste your channel link.
+2. While you aren't live it shows **Not live · checking in 60s**. It finds your live stream by itself within a minute of you going live, and goes back to waiting when the stream ends.
+
+The app finds **public** streams. For an **unlisted** stream, add the stream's link (`youtube.com/live/...` or `youtu.be/...`) as the source instead of your channel. YouTube chat includes Super Chats, Super Stickers, memberships, gifted memberships and gifts, but not new subscribers (see StreamElements below).
+
 **TikTok**
 
 1. Pick **TikTok** and type your username (`@yourname`).
 2. While you aren't live it shows **Not live · checking in 60s**. It connects by itself within a minute of you going live, and goes back to waiting when the LIVE ends.
 
-TikTok has no public API for LIVE chat, so this uses the community TikTok-Live-Connector library, which can break when TikTok changes things. If the source keeps showing a rate-limit error, create a free account at eulerstream.com and paste its API key into **Euler Stream API key** (Edit the source).
+TikTok has no public API for LIVE chat, so this uses the community TikTok-Live-Connector library. If the source keeps showing a rate-limit error, create a free account at eulerstream.com and paste its API key into **Euler Stream API key** (Edit the source).
 
 **StreamElements (alerts)**
 
@@ -242,13 +249,13 @@ To get Kick follows the same way:
 3. In the app, add a second **StreamElements** source with that token and tick only **Kick**. It is named *StreamElements Kick*.
 4. To test, use **Emulate** on the StreamElements dashboard (or have someone follow). The alert should appear in the app's **Alerts** column.
 
-For the ticked platforms, the subs, gifts, bits, raids and follows from the chat connections are hidden, so each alert shows once. Keep your Kick chat source switched on: it still shows Kick chat, Kicks, hosts and reward redemptions. Tick a platform only on the source whose token belongs to that platform's channel, or that platform's alerts won't show at all. The token is stored encrypted. If you reset it on StreamElements, the source shows *"StreamElements rejected the token"*; click **Edit** and paste the new one.
+YouTube and X work the same way: link the account in StreamElements, switch to that channel, copy its token, and add a StreamElements source with only **YouTube** or **X** ticked. For YouTube this adds new subscribers, which YouTube chat doesn't include; for X it is the only source of alerts, because X has no chat source in the app. YouTube alerts only arrive while the stream is **public**.
 
-Botrix alerts can't be shown: Botrix has no alerts API. For Kick, the Kick chat connection already shows subs, gifts, hosts and Kicks; only follows are missing.
+For the ticked platforms, the subs, gifts, bits, Super Chats, raids and follows from the chat connections are hidden, so each alert shows once. Keep your Kick and YouTube chat sources switched on: they still show the chat, plus Kicks, hosts and reward redemptions on Kick and gifts on YouTube. Tick a platform only on the source whose token belongs to that platform's channel, or that platform's alerts won't show at all. The token is stored encrypted. If you reset it on StreamElements, the source shows *"StreamElements rejected the token"*; click **Edit** and paste the new one.
 
 **Tips**
 
-- **7TV emotes** show automatically for Twitch and Kick channels that use 7TV. Untick **Show 7TV emotes** in **Chat sources** to turn them off.
+- **7TV emotes** show automatically for Twitch, Kick and YouTube channels that use 7TV. Untick **Show 7TV emotes** in **Chat sources** to turn them off.
 - If you scroll up in the chat, it stops following new messages. Click **New messages ↓** to jump back down.
 - Messages that moderators delete are struck through.
 - When you're on the **Relay** tab, a number on the **Chat & Alerts** tab counts the alerts you haven't seen.

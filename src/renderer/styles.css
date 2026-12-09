@@ -762,6 +762,11 @@ legend {
   margin-bottom: 14px;
 }
 
+/* Three columns, so "StreamElements" fits. */
+#chat-platform-picker {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .platform {
   --brand: #8b95a7;
   display: flex;
@@ -1260,7 +1265,8 @@ main.chat-view {
   --tone: #fe2c55;
 }
 
-.alert-item[data-type='tip'] {
+.alert-item[data-type='tip'],
+.alert-item[data-type='superchat'] {
   --tone: #4ade80;
 }
 

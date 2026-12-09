@@ -1,7 +1,7 @@
 'use strict';
 
-/* global window, document, localStorage, CSS, api, $, h, toast */
-// The Chat & Alerts tab. Uses api, $, h and toast from app.js. This file loads
+/* global window, document, localStorage, CSS, api, state, $, h, toast */
+// The Chat & Alerts tab. Uses api, state, $, h and toast from app.js. This file loads
 // before app.js and only touches them inside functions, which app.js triggers
 // through chatInit() once the app has started.
 
@@ -20,7 +20,7 @@ const chatState = {
 const MAX_CHAT_LINES = 400;
 const MAX_ALERTS = 150;
 // Image hosts allowed for emotes (the page's Content-Security-Policy allows the same ones).
-const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'cdn.7tv.app', 'files.kick.com'];
+const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'cdn.7tv.app', 'files.kick.com', 'yt3.ggpht.com'];
 const EMOTE_HOST_SUFFIXES = ['.tiktokcdn.com', '.tiktokcdn-us.com', '.tiktokcdn-eu.com'];
 
 function allowedImage(url) {
@@ -36,7 +36,12 @@ function allowedImage(url) {
 // ---- small helpers -------------------------------------------------------------
 
 function chatPlatformInfo(id) {
-  return chatState.platforms.find((p) => p.id === id) || { id, name: id, color: '#8B95A7' };
+  const p = chatState.platforms.find((x) => x.id === id);
+  if (p) return p;
+  // Platforms with alerts (through StreamElements) but no chat source, such as YouTube: use the relay preset's name and colour.
+  const preset = state.presets.find((x) => x.id === id);
+  if (preset) return { id, name: preset.name, color: preset.color, mark: preset.name[0] };
+  return { id, name: id, color: '#8B95A7' };
 }
 
 function platformMark(p) {
@@ -103,6 +108,7 @@ const BADGES = {
   founder: ['Founder', 'sub'],
   og: ['OG', 'og'],
   subscriber: ['Sub', 'sub'],
+  member: ['Member', 'sub'],
   partner: ['✓', 'partner'],
   staff: ['Staff', 'staff'],
 };
@@ -247,7 +253,7 @@ function markDeleted(ev) {
 
 // ---- alerts feed ---------------------------------------------------------------------
 
-const ALERT_ICONS = { sub: '★', resub: '★', giftsub: '🎁', bits: '◆', kicks: '◆', gift: '✿', tip: '$', reward: '◉', raid: '⚑', milestone: '✦', follow: '♥' };
+const ALERT_ICONS = { sub: '★', resub: '★', giftsub: '🎁', bits: '◆', kicks: '◆', gift: '✿', tip: '$', superchat: '$', reward: '◉', raid: '⚑', milestone: '✦', follow: '♥' };
 
 function alertItem(ev, fresh) {
   const a = ev.alert;

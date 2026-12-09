@@ -3,6 +3,7 @@
 const twitch = require('./twitch');
 const kick = require('./kick');
 const tiktok = require('./tiktok');
+const youtube = require('./youtube');
 const streamelements = require('./streamelements');
 
 /**
@@ -53,12 +54,31 @@ const CHAT_PLATFORMS = [
     Connector: kick.KickChat,
   },
   {
+    id: 'youtube',
+    mark: 'Y',
+    name: 'YouTube',
+    color: '#FF0033',
+    kind: 'chat',
+    help: 'Reads chat the way youtube.com’s chat window does, so no login or API key is needed. Shows chat, Super Chats, Super Stickers, memberships, gifted memberships and gifts. Connects while you are live and checks again every minute while you aren’t. New subscribers need StreamElements.',
+    fields: [
+      {
+        key: 'channel',
+        type: 'text',
+        label: 'YouTube channel',
+        placeholder: '@yourname or youtube.com/@yourname',
+        help: 'Your channel’s public live stream is found automatically. For an unlisted stream, paste the stream’s link instead.',
+      },
+    ],
+    normalize: youtube.normalizeSource,
+    Connector: youtube.YouTubeChat,
+  },
+  {
     id: 'tiktok',
     mark: '♪',
     name: 'TikTok',
     color: '#FE2C55',
     kind: 'chat',
-    help: 'Connects while you are live and checks again every minute while you aren’t. Shows chat, gifts, follows and subscriptions. Uses the unofficial TikTok-Live-Connector library, so TikTok changes can break it.',
+    help: 'Connects while you are live and checks again every minute while you aren’t. Shows chat, gifts, follows and subscriptions. Uses the TikTok-Live-Connector library.',
     fields: [
       { key: 'channel', type: 'text', label: 'TikTok username', placeholder: '@yourname' },
       {
@@ -81,7 +101,7 @@ const CHAT_PLATFORMS = [
     name: 'StreamElements',
     color: '#4E5BFF',
     kind: 'alerts',
-    help: 'Uses the same alert feed as your StreamElements overlays, including follows. Replaces the subs, gifts, bits, raids and follows from the chat connections of the platforms you tick, so nothing shows twice.',
+    help: 'Uses the same alert feed as your StreamElements overlays, including follows. Replaces the subs, gifts, bits, Super Chats, raids and follows from the chat connections of the platforms you tick, so nothing shows twice.',
     fields: [
       {
         key: 'token',

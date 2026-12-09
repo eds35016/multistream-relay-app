@@ -267,6 +267,21 @@ test('StreamElements activities become alerts on the platform they happened on',
   assert.equal(act('follow', { displayName: 'Y' }, 'youtube'), null, 'platforms the source does not cover are ignored');
   assert.equal(act('somethingNew', { displayName: 'Z' }), null);
   assert.deepEqual(act('cheer', { displayName: 'B', amount: 1, message: 'hi' }).parts, [{ text: 'hi' }]);
+  assert.deepEqual(show(act('follower', { displayName: 'F' }, 'kick')), ['kick', 'follow', 'F', 'followed', '']);
+});
+
+test('StreamElements YouTube and X activities, and activities from services', () => {
+  const act = (type, data, provider) => se.activityToEvent({ id: 'x', data: { type, provider, data } }, ['youtube', 'x']);
+  const show = (ev) => ev && [ev.platform, ev.alert.type, ev.alert.name, ev.alert.text, ev.alert.amount];
+  assert.deepEqual(show(act('subscriber', { displayName: 'Viewer' }, 'youtube')), ['youtube', 'follow', 'Viewer', 'subscribed', ''], 'a YouTube subscriber is a follow');
+  assert.deepEqual(show(act('sponsor', { displayName: 'M', amount: 1 }, 'youtube')), ['youtube', 'sub', 'M', 'became a member', '']);
+  assert.deepEqual(show(act('superchat', { displayName: 'SC', amount: 10, currency: 'USD' }, 'youtube')), ['youtube', 'superchat', 'SC', 'sent a Super Chat of $10.00', '$10.00']);
+  assert.deepEqual(show(act('follow', { displayName: 'XFan' }, 'x')), ['x', 'follow', 'XFan', 'followed', '']);
+  // Tips through StreamElements and merch orders come from services, not platforms: they belong to the source's first platform.
+  assert.deepEqual(show(act('tip', { displayName: 'T', amount: 3, currency: 'USD' }, 'StreamElements')), ['youtube', 'tip', 'T', 'tipped $3.00', '$3.00']);
+  assert.deepEqual(show(act('merch', { displayName: 'Buyer' }, 'fourthwall')), ['youtube', 'tip', 'Buyer', 'bought merch', '']);
+  assert.equal(act('follow', { displayName: 'K' }, 'kick'), null, 'platforms the source does not cover are ignored');
+  assert.deepEqual(se.PROVIDERS.map((p) => p.id), ['twitch', 'kick', 'youtube', 'x']);
 });
 
 function seConn(source = { channel: 'StreamElements', secret: JWT, options: { covers: ['twitch'], tokenType: 'jwt' } }) {
